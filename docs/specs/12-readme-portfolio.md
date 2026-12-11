@@ -24,7 +24,7 @@ PLAN.md instead of repeating its design explanations. `docs/ai-log.md` stays the
 
 1. **Overview**: the business problem and the four features (employees, start/stop timer,
    report per employee and period, persistent storage); an independent portfolio project that
-   started as a test task; no authentication, fictional data. CI badge, both screenshots.
+   started from a take-home exercise; no authentication, fictional data. CI badge, both screenshots.
 2. **Engineering highlights**, problem → approach → benefit, each verified against the code:
    - Database concurrency: service check + partial unique index `ux_time_entries_one_running`,
      23505 → 409 for concurrent starts; conditional `UPDATE … WHERE stopped_at IS NULL` for

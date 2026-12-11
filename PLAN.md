@@ -1,10 +1,13 @@
 # TimeTrack — Implementation Plan
 
 Small web application for tracking employees' working time.
-Test task requirements: add employees; start/stop a timer with a task description;
-view records and total time per employee for a selected period; data survives restarts.
-No authorization, fictional data only. Tests for main scenarios, including restarting
-the timer and an empty report.
+Scope, paraphrased from the take-home exercise it started from:
+
+- employees can be added, and each can run a timer with a task description;
+- a report shows the entries and the total time per employee for a chosen period;
+- data persists across restarts;
+- no authentication, and only fictional data;
+- tests cover the main scenarios, including restarting a timer and an empty report.
 
 ## 1. Stack
 

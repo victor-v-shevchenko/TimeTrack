@@ -20,9 +20,9 @@ The feature list is short on purpose. The work is in what can go wrong around it
 Stop at the same moment, an entry that crosses midnight or the end of a report period, a timer
 that is still running, a browser in a different time zone from the server.
 
-It is an independent portfolio project that started as a test task, built step by step with
-Claude Code under written specs ([how](#ai-development-workflow)). Authentication is out of scope,
-and all data is fictional ([scope](#scope-and-limitations)).
+It is an independent portfolio project that started from a take-home exercise, built step by
+step with Claude Code under written specs ([how](#ai-development-workflow)). Authentication is
+out of scope, and all data is fictional ([scope](#scope-and-limitations)).
 
 ## Engineering highlights
 
@@ -169,7 +169,7 @@ Some regression tests for bugs that were found and fixed:
 | `report.page.spec.ts`: "keeps the latest report when an older response arrives after it" | A slow, older response replacing a newer report |
 | `TimerTests.Problem_is_returned_when_Accept_excludes_json` | Errors escaping as a bodyless 500 |
 
-The task's required scenarios are covered by `TimerTests.Restart_creates_second_entry_and_leaves_the_first_unchanged`
+The core scenarios are covered by `TimerTests.Restart_creates_second_entry_and_leaves_the_first_unchanged`
 (restart the timer), `ReportTests.Empty_report_lists_every_employee_with_zero` and
 `Empty_report_filtered_by_employee_without_entries_has_one_zero_total` (empty report), and
 `PersistenceTests.Data_survives_restart` (persistence).
