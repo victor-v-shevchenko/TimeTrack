@@ -2,7 +2,7 @@
 
 ## Goal
 A reviewer who has only Docker can clone the repo, follow the README and use the app in a few
-minutes. The README also covers the AI usage the task asks for.
+minutes. The README also covers the AI usage the exercise asks for.
 
 ## Depends on
 Steps 1–8.
@@ -35,7 +35,7 @@ Steps 1–8.
    everywhere and local time only in the UI; half-open report periods with clipping and running
    entries counted to now; migrations applied on startup; `TimeProvider` for testable time.
 6. **API**: the endpoint table from PLAN.md §4 and an example `curl` for a report.
-7. **Tests**: what is covered, mapped to the task's required scenarios (restart timer, empty
+7. **Tests**: what is covered, mapped to the exercise's core scenarios (restart timer, empty
    report, persistence), and the use of real Postgres with a database per test class.
 8. **AI tools**: Claude Code with Opus 5.5 (implementation, based on PLAN.md + specs +
    CLAUDE.md) and Sonnet 5.5 (`/code-review`). Explain why a different model was used for review.

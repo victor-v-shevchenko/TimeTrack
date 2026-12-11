@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-TimeTrack: a small web app for tracking employees' working time (test task).
+TimeTrack: a small web app for tracking employees' working time (started from a take-home exercise).
 ASP.NET Core (.NET 10) Minimal API + EF Core/Npgsql + PostgreSQL 17, Angular frontend,
 Docker Compose for running, a single Dev Container for development.
 

@@ -27,14 +27,14 @@ Steps 1–9.
    a new one, as `EmployeesPage.load()` already does, so a slow older response can't replace a newer report.
 
 ## Acceptance criteria
-- [ ] Following `Location` after creating an employee returns that employee (200); unknown ID → 404.
-- [ ] Following `Location` after starting a timer returns the running entry while it runs, 404 after stop.
-- [ ] 10 parallel stops on one running timer → exactly one 200 and nine 409; `stopped_at` is the clock time (HTTP and service tests).
-- [ ] A period of 366 days + 1 s → 422 with an error on `to`; exactly 366 days → 200.
-- [ ] Report entries come back ordered by start time even when inserted out of order.
-- [ ] Report page: of two overlapping requests, the newer response wins and the older one is unsubscribed (Vitest).
-- [ ] PLAN.md §4 and §9, README API table and `docs/ai-log.md` updated.
-- [ ] `dotnet test backend` and `npm test` pass (CI, step 11).
+- [x] Following `Location` after creating an employee returns that employee (200); unknown ID → 404.
+- [x] Following `Location` after starting a timer returns the running entry while it runs, 404 after stop.
+- [x] 10 parallel stops on one running timer → exactly one 200 and nine 409; `stopped_at` is the clock time (HTTP and service tests).
+- [x] A period of 366 days + 1 s → 422 with an error on `to`; exactly 366 days → 200.
+- [x] Report entries come back ordered by start time even when inserted out of order.
+- [x] Report page: of two overlapping requests, the newer response wins and the older one is unsubscribed (Vitest).
+- [x] PLAN.md §4 and §9, README API table and `docs/ai-log.md` updated.
+- [x] `dotnet test backend` and `npm test` pass (CI, step 11). (Verified after the fact for step 12: each criterion above maps to a test in `EmployeeTests`, `TimerTests`, `TimerServiceTests`, `ReportTests` or `report.page.spec.ts`, and CI run 44047620116 on the step 10–11 pull request passed.)
 
 ## Commit
 `Step 10: Review fixes`
