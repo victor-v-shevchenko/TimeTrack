@@ -157,7 +157,7 @@ Test classes use `IClassFixture<ApiFactory>`. Tests that need an isolated databa
 ## Acceptance criteria
 - [x] `dotnet build backend` has no warnings.
 - [x] `dotnet run --project backend/TimeTrack.Api` creates the tables in `timetrack` (snake_case, partial index present).
-- [ ] `ConnectionStrings__Default= dotnet run ...` with the secret temporarily hidden shows the clear startup error. Mention this manual check in the commit body.
+- [ ] `ConnectionStrings__Default= dotnet run ...` with the secret temporarily hidden shows the clear startup error. Mention this manual check in the commit body. *Not run:* `/run/secrets` is a read-only mount in the dev container, so the secret cannot be hidden there; `PersistenceTests.Missing_connection_string_fails_fast` covers the same path (step 2 commit body).
 - [x] `dotnet test backend`: all PersistenceTests pass, and no `timetrack_test_*` databases are left (`\l`).
 - [x] No connection string in any tracked file.
 

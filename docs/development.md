@@ -1,10 +1,10 @@
 # Development and configuration
 
-How to work on TimeTrack in the Dev Container, run the tests, and how configuration and secrets
+How to work on TimeTrack in the dev container, run the tests, and how configuration and secrets
 are handled. To only run the app, the [Quick start](../README.md#quick-start) needs nothing but
-Docker. The full design is in [PLAN.md](../PLAN.md) (§6 configuration, §7 Compose, §8 Dev Container).
+Docker. The full design is in [PLAN.md](../PLAN.md) (§6 configuration, §7 Compose, §8 dev container).
 
-## Dev Container
+## Dev container
 
 Prerequisites: Docker and VS Code with the Dev Containers extension.
 

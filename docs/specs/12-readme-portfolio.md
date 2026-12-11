@@ -75,3 +75,13 @@ PLAN.md instead of repeating its design explanations. `docs/ai-log.md` stays the
 
 ## Commit
 `Step 12: README for portfolio presentation`
+
+## Revision after a second review
+A review of the published PR found overstated or missing claims; fixed in a follow-up commit:
+the DST test does not exercise DST in CI (UTC runner), a known-limitations list (no auth,
+migrations at startup with schema rights, plain HTTP, port on all interfaces, plain-file
+secrets), "one commit per step" corrected, "external review" renamed to the separate Opus 5.5
+review, unticked criteria in specs 01, 02, 05, 10 and 11 ticked with evidence or marked
+"not run" with the reason, a Details column in the highlights, fenced Quick start blocks,
+"dev container" casing, and a line on coverage and static analysis. The review's claim that
+migrations run "with no lock" was not adopted: EF Core 9+ takes a migration lock.

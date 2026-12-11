@@ -304,7 +304,7 @@ presentation and moved details into `docs/`; the current structure is in
 7. Possible improvements: editing entries, CSV export, auth, pagination, timezone
    settings, splitting the dev container per frontend/backend, external secret store
 
-## 12. Implementation steps (one commit each)
+## 12. Implementation steps (one spec each, normally one commit)
 
 1. Dev container (workspace + db) and compose skeleton with `.env.example`, `.gitignore`
    and Compose secrets; Postgres reachable from workspace using the secret connection string
@@ -316,3 +316,8 @@ presentation and moved details into `docs/`; the current structure is in
 7. Seed data (fictional names)
 8. AI review pass; fix issues; check that no secrets are tracked (`git grep -i password`); update `docs/ai-log.md`
 9. README; check from a clean clone
+10. Fixes from the review after step 9: resolvable `Location` headers, stop race, report period limit, latest-wins report page
+11. CI on GitHub Actions: backend tests on PostgreSQL, frontend tests and build, Docker images
+12. README reorganized for portfolio presentation, details moved to `docs/`
+
+Steps 10–12 were added after the plan; their specs are in [docs/specs/](docs/specs/).

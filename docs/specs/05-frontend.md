@@ -104,9 +104,9 @@ returns `errors` values joined, otherwise `detail ?? title`. For status 0 return
 
 ## Acceptance criteria
 - [x] `npm test` is green; `npm run build` has no warnings about budgets or strict templates.
-- [ ] Manual (API running in the container): add an employee, start, see the counter tick,
+- [x] Manual (API running in the container): add an employee, start, see the counter tick,
       stop, open the report with today in range, see the entry and total. A range in the
-      future shows the empty state.
+      future shows the empty state. (Run in step 9 against the seeded Compose stack rather than the dev container: add, start, stop, restart, this week's report, next week's empty state. The ticking interval was checked in `6291742`.)
 - [x] Opening and closing the Employees page repeatedly doesn't leave intervals running (DevTools check).
 - [x] No `new Date('YYYY-MM-DD')` anywhere (`git grep`).
 

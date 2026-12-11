@@ -7,15 +7,15 @@ The full bug log, with commits, is [ai-log.md](ai-log.md).
 
 - **Claude Code with Claude Opus 5.5** wrote most of the implementation, working from
   [PLAN.md](../PLAN.md), the per-step specs in [specs/](specs/) and [CLAUDE.md](../CLAUDE.md),
-  one step per commit.
+  normally one commit per step.
 - **Claude Sonnet 5.5** ran some sessions (for example the seed script in step 7). `ai-log.md`
   names the model per entry where it was recorded.
 - **Claude Sonnet 5.5 via `/code-review`** reviewed the code in
   [step 8](specs/08-ai-review.md). A different model reviews so that it does not share the blind
   spots of the model that wrote the code.
-- **An external code review with Claude Opus 5.5** after step 9 found four more issues, fixed in
-  [step 10](specs/10-review-fixes.md). It was the same model that wrote most of the code, run as
-  a separate review. Step 8's review had seen the `Location` problem and marked it "won't fix,
+- **A separate review session with Claude Opus 5.5** after step 9 found four more issues, fixed in
+  [step 10](specs/10-review-fixes.md). It was the same model that wrote most of the code, not an
+  outside party; `ai-log.md` and the step 10 commit message call it the "external code review". Step 8's review had seen the `Location` problem and marked it "won't fix,
   harmless, no client follows them"; it did not flag the concurrent-stop race.
 
 The repository defines no subagents: there was no dedicated implementer or reviewer agent, and
@@ -27,14 +27,17 @@ the engineer prompted each step and each check directly.
    AI-generated bugs to watch for (§10) before any code was written.
 2. **One spec per step.** Each file in [specs/](specs/) lists the files, the behavior and the
    acceptance criteria. CLAUDE.md requires reading the spec first, checking every criterion
-   before committing, and updating the spec in the same commit when it turns out wrong.
+   before committing, and updating the spec in the same commit when it turns out wrong. In
+   practice most steps were one commit; steps 7–9 had follow-up commits, and steps 10–11 were
+   merged as one pull request. A few manual checks could not be run where the work was done;
+   those criteria are marked "not run" in the spec, with the reason.
 3. **Project rules in CLAUDE.md.** Time, secrets, backend and frontend rules (for example "never
    use `DateTime.Now`", "keep both the service check and the 23505 → 409 mapping") that every
    session reads.
 4. **Checks.** The backend steps ran their tests against real PostgreSQL; step 6 brought up the full Compose
    stack; step 9 followed the README literally from a clean clone on Windows and in Linux,
    including a browser walk-through of the seeded app.
-5. **Review.** A `/code-review` pass by a different model (step 8), then the external review
+5. **Review.** A `/code-review` pass by a different model (step 8), then the separate review
    (step 10). Every finding got a decision: fix, won't fix or false positive.
 6. **Regression tests.** Bugs in code that tests can reach got a failing test first, then the
    fix. Every bug, including those in the seed script, tooling and layout, got an entry in
@@ -55,7 +58,7 @@ is not in the saved history, so it is not included.
 
 ## Bugs found and fixed
 
-13 entries in `ai-log.md`: 4 found by `/code-review`, 3 by the external review, 4 by manual and
+13 entries in `ai-log.md`: 4 found by `/code-review`, 3 by the separate review (Opus 5.5), 4 by manual and
 clean-clone checks of the running app, 2 by build or tool failures. Some rows group several related
 findings, one row per log entry.
 
@@ -70,9 +73,9 @@ findings, one row per log entry.
 | Wrong step 2 spec/tooling assumptions (KeyPerFile package, `global.json`) | build and test failures | Spec corrected |
 | Dev container created `frontend/` and `node_modules` root-owned | `npm install` failure | `chown` in `postCreateCommand` |
 | Swagger UI returned 404 in the dev container (no Development environment) | clean-clone check | `ASPNETCORE_ENVIRONMENT` in `containerEnv` |
-| `Location` headers pointed to paths without a GET | external code review | `GET /api/employees/{id}` and `GET /api/employees/{id}/timer` |
-| Two concurrent stops both succeeded; the second overwrote the stop time | external code review | Conditional `UPDATE … WHERE stopped_at IS NULL`, 409 for the loser |
-| Report period unbounded, rows sorted in memory; report page could show an older response over a newer one | external code review | 366-day limit (422), `ORDER BY` in SQL, latest-wins request in `ReportPage.show()` |
+| `Location` headers pointed to paths without a GET | separate review (Opus 5.5) | `GET /api/employees/{id}` and `GET /api/employees/{id}/timer` |
+| Two concurrent stops both succeeded; the second overwrote the stop time | separate review (Opus 5.5) | Conditional `UPDATE … WHERE stopped_at IS NULL`, 409 for the loser |
+| Report period unbounded, rows sorted in memory; report page could show an older response over a newer one | separate review (Opus 5.5) | 366-day limit (422), `ORDER BY` in SQL, latest-wins request in `ReportPage.show()` |
 | Employee names wrapped after widening the task input | manual check while taking the screenshot | `white-space: nowrap` on the name cell |
 
 ## What the log shows

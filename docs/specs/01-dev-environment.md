@@ -87,12 +87,12 @@ Step 6 runs the API as the non-root `app` user.
 
 ## Acceptance criteria
 - [x] `git status` on a clean clone shows no `.env`; `git check-ignore .env .devcontainer/.env` matches both.
-- [ ] If `.devcontainer/.env` is missing, "Reopen in Container" fails with the `copy .env.example to .env` message.
+- [ ] If `.devcontainer/.env` is missing, "Reopen in Container" fails with the `copy .env.example to .env` message. *Not run:* listed as still open in the step 1 tick commit (`90743c6`); the same `:?` guard is verified for the root compose file below.
 - [x] Inside the container: `dotnet --version` reports 10.x; `node --version` reports LTS; `docker ps` works.
-- [ ] `cat /run/secrets/ConnectionStrings__Default` shows `Host=db;Database=timetrack;...` with the real password.
+- [ ] `cat /run/secrets/ConnectionStrings__Default` shows `Host=db;Database=timetrack;...` with the real password. *Not run:* listed as still open in `90743c6`; indirectly covered, since the API and `dotnet test` read their connection string from this file in the dev container.
 - [x] `env | grep -i password` inside the workspace prints nothing.
 - [x] `(echo > /dev/tcp/db/5432) && echo ok` prints `ok`.
-- [ ] From the host, `docker compose config` resolves (with root `.env`) and fails clearly without it.
+- [x] From the host, `docker compose config` resolves (with root `.env`) and fails clearly without it. (Checked 2026-12-12 with `config -q`, and with an empty `--env-file`: "required variable POSTGRES_DB is missing a value: copy .env.example to .env".)
 - [x] `git grep -nIi 'password=' -- ':!*.example' ':!docs/**' ':!PLAN.md'` returns nothing.
 
 ## Commit
