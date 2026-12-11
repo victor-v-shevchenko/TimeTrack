@@ -2,13 +2,109 @@
 
 [![CI](https://github.com/victor-v-shevchenko/TimeTrack/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/victor-v-shevchenko/TimeTrack/actions/workflows/ci.yml?query=branch%3Amaster)
 
-A small web app for tracking employees' working time. Add employees, start and stop a timer with a
-task description, and see the records and total time per employee for a selected period. Data lives
-in PostgreSQL and survives restarts. There is no authentication and all data is fictional.
-
-ASP.NET Core (.NET 10) Minimal API + EF Core/Npgsql, PostgreSQL 17, Angular, Docker Compose.
+**A small time-tracking app that handles concurrent timer operations, time zones and report
+boundaries correctly, with tests that run against a real database.**
+ASP.NET Core (.NET 10) Minimal API, EF Core with Npgsql, PostgreSQL 17, Angular, Docker Compose.
 
 ![Employees page with a running timer](docs/screenshot.png)
+
+## Overview
+
+A team needs to know who worked on what and for how long. TimeTrack lets you add employees,
+start and stop a timer with a task description for each of them, and see the entries and the
+total time per employee for any period. Data lives in PostgreSQL and survives restarts.
+
+![Report for Alice Example: entries and total for the week](docs/report-screenshot.png)
+
+The feature list is short on purpose. The work is in what can go wrong around it: two clicks on
+Stop at the same moment, an entry that crosses midnight or the end of a report period, a timer
+that is still running, a browser in a different time zone from the server.
+
+It is an independent portfolio project that started as a test task, built step by step with
+Claude Code under written specs ([how](#ai-development-workflow)). Authentication is out of scope,
+and all data is fictional ([scope](#scope-and-limitations)).
+
+## Engineering highlights
+
+### Database concurrency
+
+| Problem | Approach | Benefit |
+| --- | --- | --- |
+| An employee must never have two running timers, but two Start requests can arrive together | A service check, plus the partial unique index `ux_time_entries_one_running` on `(employee_id) WHERE stopped_at IS NULL`; a unique violation (23505) on that index is mapped to 409 | The database guarantees the rule; of ten parallel starts, exactly one gets 201 and nine get 409 |
+| Two Stop requests that read the same running entry would both save, and the second would overwrite the stop time | Stop closes the entry with one conditional `UPDATE … WHERE id = @id AND stopped_at IS NULL` (`ExecuteUpdateAsync`); 0 rows updated → 409 | The first stop time is final; of ten parallel stops, exactly one gets 200 |
+
+A check in the service alone is not enough: both requests can run the check before either one
+writes, so both pass. The service check gives a clear 409 in the common case; the index and the
+conditional update decide the race. CLAUDE.md requires keeping both.
+
+### Time handling
+
+| Problem | Approach | Benefit |
+| --- | --- | --- |
+| Server and browser can be in different time zones, and days are not always 24 hours long | All times are `DateTimeOffset` in UTC (`timestamptz`); only the UI converts, in one unit-tested file, [`core/time.ts`](frontend/src/app/core/time.ts) | One conversion point; tests cover DST changes and month and year boundaries |
+| Entries cross midnight and report boundaries | Report periods are half-open `[from, to)`; an entry is included if it overlaps the period, and its duration is clipped to it. The UI sends `to` as the day after the selected end date at local midnight | Consecutive periods never count the same second twice |
+| A running entry has no end time | It counts up to the current time, clipped to the period, and is not listed for periods that start after now | Live totals, and an empty future period shows the empty state |
+| Tests that depend on the wall clock are slow or flaky | `TimeProvider` is injected everywhere (`DateTime.Now` is banned in CLAUDE.md); tests use `FakeTimeProvider` | "Start, advance 30 minutes, stop" is exactly 1800 s, every run |
+
+### API correctness
+
+| Problem | Approach | Benefit |
+| --- | --- | --- |
+| Business rules scattered across HTTP handlers | Minimal API endpoints only map HTTP to services; rules live in `EmployeeService`, `TimerService`, `ReportService` | Rules are tested at service level and over HTTP |
+| Inconsistent error responses | Services throw `AppException` subclasses (404, 409, 422); one `IExceptionHandler` writes RFC 7807 `application/problem+json`, whatever the `Accept` header says | Every error has the same shape; 422 names the invalid field |
+| Unbounded queries | A report period is limited to 366 days (422 above that); rows are ordered in SQL, durations summed in C# | Bounds the rows one request loads |
+
+The endpoints and status codes are in the [API reference](docs/api.md).
+
+### Security and configuration
+
+| Problem | Approach | Benefit |
+| --- | --- | --- |
+| Credentials in source code, images or `docker inspect` output | Credentials come from a gitignored `.env`; the connection string is a Compose secret mounted at `/run/secrets/ConnectionStrings__Default` and read with `AddKeyPerFile` | Nothing secret in the repo, the image layers or the container environment |
+| A missing setting fails late with a confusing error | Compose refuses to start without `.env`; the API stops at startup if the connection string is missing, and never logs it | Misconfiguration fails at once, with a clear message |
+
+Local Compose secrets are plain bind-mounted files, not encrypted. They keep credentials out of
+the repo, the images and the environment; a real deployment would use an encrypted secret store
+behind the same configuration key. Details in the [development guide](docs/development.md#configuration-and-secrets).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B["Browser"] --> NGINX
+    subgraph webC ["web container"]
+        NGINX["nginx<br/>Angular build,<br/>proxies /api"]
+    end
+    subgraph apiC ["api container"]
+        EP["Minimal API endpoints<br/>/api/employees, timer,<br/>reports"] --> SVC["Services<br/>business rules"]
+        SVC --> EF["EF Core + Npgsql<br/>migrations on startup"]
+        SVC -. "AppException" .-> EH["IExceptionHandler<br/>ProblemDetails"]
+    end
+    subgraph dbC ["db container"]
+        PG[("PostgreSQL 17<br/>pgdata volume")]
+    end
+    NGINX -- "/api/*" --> EP
+    EF --> PG
+    SEC["Compose secrets<br/>from .env"] -. "connection string" .-> apiC
+    SEC -. "password" .-> dbC
+```
+
+Three containers from one [docker-compose.yml](docker-compose.yml). nginx serves the Angular
+build and proxies `/api`, so the browser talks to one origin and no CORS is needed. The API
+applies committed EF Core migrations on startup and waits for a healthy database.
+
+The application has no repositories, mediators or mapping libraries: endpoints call services,
+services use the `DbContext`. With three services and two tables, those layers would mostly
+forward calls; the rules are enforced in the services and the database instead. The full design
+is in [PLAN.md](PLAN.md).
+
+| Layer | Technology |
+| --- | --- |
+| API | ASP.NET Core Minimal API on .NET 10, RFC 7807 problem details, Swagger UI in Development |
+| Data | PostgreSQL 17, EF Core 10 with Npgsql, snake_case naming, committed migrations |
+| UI | Angular 22: standalone components, signals, `inject()`, the new control flow |
+| Tests | xUnit v3 with `WebApplicationFactory` and `FakeTimeProvider` against real PostgreSQL; Vitest |
+| Run | Docker Compose with secrets; a VS Code Dev Container for development; GitHub Actions CI |
 
 ## Quick start
 
@@ -22,144 +118,120 @@ Needs only Docker.
 
 Open http://localhost:8080.
 
-`docker compose down` keeps the data, `docker compose down -v` wipes it.
+Data is kept in the `pgdata` volume:
 
-## Development
+    docker compose down       # stops the stack, keeps the data
+    docker compose down -v    # DESTRUCTIVE: also deletes the volume and all data
 
-Prerequisites: Docker and VS Code with the Dev Containers extension.
+Postgres applies the password only when it creates the volume, so after changing it run
+`docker compose down -v` (which deletes the data).
 
-1. Copy `.devcontainer/.env.example` to `.devcontainer/.env` and edit `POSTGRES_PASSWORD`.
-2. "Dev Containers: Reopen in Container". The first start restores packages and installs browsers
-   for the Playwright MCP server, so it takes a few minutes.
-3. Dev loop, inside the container (`/workspace`):
+Development in the Dev Container, running the tests and the configuration details:
+[docs/development.md](docs/development.md).
 
-       dotnet watch --project backend/TimeTrack.Api     # API on :5000, Swagger UI at http://localhost:5000/swagger
-       cd frontend && npm start                         # ng serve on :4200, proxies /api to :5000
-
-4. Tests:
-
-       dotnet test backend       # needs the db service of the dev container
-       cd frontend && npm test   # Vitest
-
-The dev database (`pgdata-dev`) is separate from the Compose stack (`pgdata`). Swagger UI is only
-enabled in Development, so it is not available at :8080.
-
-## Configuration and secrets
-
-Nothing secret is committed. Details in [PLAN.md §6](PLAN.md).
-
-- Credentials come from environment variables: `.env` for the Compose stack and
-  `.devcontainer/.env` for the dev container. Both are gitignored; the `.env.example` files hold
-  placeholders. A missing `.env` makes Compose fail immediately with a hint.
-- The connection string is built in `.env` from the same variables and passed to Compose as a
-  secret. It is mounted at `/run/secrets/ConnectionStrings__Default` and read with
-  `AddKeyPerFile("/run/secrets", optional: true)`, so it is not visible in `docker inspect` or the
-  container environment. Postgres reads its password from `/run/secrets/db_password`.
-- Local Compose secrets are plain bind-mounted files, not encrypted. They keep credentials out of
-  the repo, the images and the environment. A real deployment would use a secret store behind the
-  same configuration key.
-- The password is applied only when Postgres initializes its volume. After changing it, run
-  `docker compose down -v`.
-- To run the API outside Docker, set `ConnectionStrings__Default` as an environment variable.
-  The API fails at startup if the connection string is missing, and never logs it.
-
-## Design notes
-
-- **One running timer per employee.** A service check and the partial unique index
-  `ux_time_entries_one_running`; a unique violation (23505) is mapped to 409, so two concurrent
-  starts cannot both succeed. Stop closes the entry with a conditional update
-  (`WHERE stopped_at IS NULL`), so of two concurrent stops one gets 200 and the other 409.
-- **UTC everywhere.** Times are `DateTimeOffset` in UTC (`timestamptz`). Only the UI converts to
-  local time (`frontend/src/app/core/time.ts`).
-- **Report periods are half-open `[from, to)`.** An entry is included if it overlaps the period and
-  its duration is clipped to it. A running entry is counted up to now. The UI sends `to` as the day
-  after the selected end date at local midnight.
-- **Migrations are applied on startup** (`Database.Migrate()`).
-- **`TimeProvider` is injected** instead of reading the wall clock, so time is controllable in tests
-  (`FakeTimeProvider`).
-- Errors are RFC 7807 `ProblemDetails`, produced by one `IExceptionHandler`.
-
-## API
-
-| Method | Path | Behavior |
-|--------|------|----------|
-| POST | `/api/employees` | Create; 422 empty name, 409 duplicate |
-| GET  | `/api/employees` | List with the active entry (or `null`) |
-| GET  | `/api/employees/{id}` | One employee with the active entry; 404 unknown |
-| POST | `/api/employees/{id}/timer/start` `{description}` | 201; 409 already running; 404 unknown employee |
-| POST | `/api/employees/{id}/timer/stop` | 200 with the closed entry; 409 nothing running |
-| GET  | `/api/employees/{id}/timer` | The running entry; 404 unknown employee or nothing running |
-| GET  | `/api/reports?from=&to=&employeeId=` | Entries and total seconds per employee; 422 if `from >= to` or the period is over 366 days |
-
-Report for the last 7 days (bash):
-
-    curl "http://localhost:8080/api/reports?from=$(date -u -d '7 days ago' +%FT%TZ)&to=$(date -u +%FT%TZ)"
-
-## Tests
+## Testing and quality
 
 Backend tests are xUnit against a real PostgreSQL, with no mocks of `DbContext`. `ApiFactory`
 creates one database per test class from the same connection string the app uses, applies the
-migrations and drops it afterwards. Time is a `FakeTimeProvider`.
+migrations and drops it afterwards, so test classes never share state. Time is a
+`FakeTimeProvider`. The timer, report and employee rules are tested both at service level and
+over HTTP.
 
-| Required scenario | Test |
-|-------------------|------|
-| Restart the timer | `TimerTests.Restart_creates_second_entry_and_leaves_the_first_unchanged` |
-| Empty report | `ReportTests.Empty_report_lists_every_employee_with_zero`, `Empty_report_filtered_by_employee_without_entries_has_one_zero_total` |
-| Data persistence | `PersistenceTests.Data_survives_restart` (includes a running timer) |
+- **Concurrency:** ten parallel starts and ten parallel stops on one employee, over HTTP and
+  against the services; the partial index itself is tested against the database.
+- **Report boundaries:** clipping at both ends, entries that only touch a boundary, running
+  entries, future periods, empty periods, non-UTC offsets, `from >= to` and the 366-day limit.
+- **Persistence:** data written by one app instance, including a running timer, is read by a new
+  instance on the same database; a missing connection string fails at startup.
+- **API contract:** validation and duplicate names, 404 before 422, problem details for any
+  `Accept` header, `Location` headers that resolve to a GET.
+- **Frontend (Vitest):** `ApiService`, UTC date conversion including DST, error messages, the
+  report empty state, the start/stop row, and stale responses.
+- **CI** ([workflow](.github/workflows/ci.yml)): on every push to `master` and every pull request,
+  the backend tests run against a PostgreSQL 17 service container, the frontend tests and
+  production build run, and both Docker images are built.
 
-Also covered: validation and duplicate names, double start and double stop (including parallel
-races), stop with nothing running, `Location` headers that resolve, period clipping, running
-entries, `from >= to` and the 366-day limit, fail-fast on a missing connection string. Frontend tests (Vitest) cover `ApiService`, the UTC date conversion, error messages, the
-report empty state and the start/stop row.
+The CI run on `master` on 2026-11-17 (`3c6ad0f`, the most recent one when this was written)
+passed 67 backend and 34 frontend tests.
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the backend tests
-against a PostgreSQL 17 service container, the frontend tests and production build, and builds
-both Docker images on every push to `master` and every pull request.
+Some regression tests for bugs that were found and fixed:
 
-## AI tools
+| Test | Guards against |
+| --- | --- |
+| `TimerTests.Parallel_stops_give_one_200_and_nine_409` | Concurrent stops both succeeding and overwriting the stop time |
+| `ReportServiceTests.Running_entry_is_not_listed_for_a_period_in_the_future` | Running entries showing up as 0 s rows in next week's report |
+| `report.page.spec.ts`: "keeps the latest report when an older response arrives after it" | A slow, older response replacing a newer report |
+| `TimerTests.Problem_is_returned_when_Accept_excludes_json` | Errors escaping as a bodyless 500 |
 
-- **Claude Code with Claude Opus 5.5** wrote most of the implementation, working from
-  [PLAN.md](PLAN.md), the per-step specs in [docs/specs/](docs/specs/) and [CLAUDE.md](CLAUDE.md),
-  one step per commit.
-- **Claude Sonnet 5.5 via `/code-review`** reviewed the code in step 8. Some sessions
-  (for example the seed script in step 7) ran on Sonnet 5.5; `docs/ai-log.md` names the model per entry
-  where it was recorded.
+The task's required scenarios are covered by `TimerTests.Restart_creates_second_entry_and_leaves_the_first_unchanged`
+(restart the timer), `ReportTests.Empty_report_lists_every_employee_with_zero` and
+`Empty_report_filtered_by_employee_without_entries_has_one_zero_total` (empty report), and
+`PersistenceTests.Data_survives_restart` (persistence).
 
-A different model reviews so that it does not share the blind spots of the model that wrote the
-code. The review found real bugs that the author's own tests had missed (see below).
+## AI development workflow
 
-## Example prompts
+Claude Code wrote most of the implementation, with Claude Opus 5.5 and in some sessions
+Sonnet 5.5 (the AI log names the model where it was recorded). The engineer drove the work step by step, prompting each step and each check
+directly ([example prompts](docs/ai-engineering.md#example-prompts)).
 
-Verbatim from the session history. The prompt that produced PLAN.md was in an earlier session that
-is not in the saved history, so it is not included.
+- **Design and specs first:** [PLAN.md](PLAN.md) fixed the design and listed the AI-generated
+  bugs to watch for; [docs/specs/](docs/specs/) has one spec per step with acceptance criteria;
+  each step was one commit, checked against its criteria.
+- **Project rules:** [CLAUDE.md](CLAUDE.md) holds the rules every session reads, such as "inject
+  `TimeProvider`", "keep both the service check and the 23505 → 409 mapping", "date ↔ UTC
+  conversion only in `core/time.ts`".
+- **Review:** Claude Sonnet 5.5 reviewed the code with `/code-review` (step 8), a different model
+  from the one that wrote most of it. A later external review with Claude Opus 5.5, the same model
+  that wrote most of the code, found four more issues (step 10), including one that step 8 had
+  marked "won't fix, harmless".
+- **Checks:** tests against real PostgreSQL, a clean-clone run that followed the README
+  literally, browser checks of the seeded app, and CI.
+- **Regression tests and a log:** bugs in code that tests can reach got a failing test before
+  the fix; every bug, including seed, tooling and layout ones, got an entry in the
+  [AI log](docs/ai-log.md): 13 so far.
 
-1. Implement a step: `continue with @docs/specs/03-services.md`
-2. Review step: `start with @docs/specs/08-ai-review.md`
-3. Check the work against the spec: `Validate  Acceptance criteria for step 7`
-4. Follow up on checks the agent had skipped: `validate skipped checks`
-5. Keep the docs in sync: `update the Claude.md according to the changes and amend it to the commit`
+Three examples:
 
-## Errors found and fixed
+- **Concurrent stops overwrote the stop time.** Stop loaded the entry and saved it through change
+  tracking, so two stops both returned 200. Start was protected by the index; stop had no
+  equivalent. Found by the external review; fixed with a conditional update. *Lesson:* protect
+  every write path that a race can reach, not only the one the plan names; the tests had checked
+  one stop, not two at once.
+- **Running entries appeared in future periods.** The overlap filter treated a running entry as
+  open-ended, so next week's report listed it with 0 s instead of the empty state. The duration
+  was right, so no unit test noticed. Found in the clean-clone check of the seeded stack.
+  *Lesson:* "running" means "ends now", not "ends never"; running the real app found what tests
+  missed.
+- **Stale responses replaced newer ones.** The employee list and, later, the report page could
+  apply an older HTTP response after a newer one. Found by `/code-review` and the external review;
+  fixed with latest-wins requests and tests that deliver responses out of order. *Lesson:* a
+  pattern fixed in one component has to be checked in every similar one.
 
-| Bug | Found by | Fix |
-|-----|----------|-----|
-| Exception handler returned a bodyless 500 when `Accept` excluded JSON | `/code-review`, then a failing test | Write `application/problem+json` directly |
-| Timer start validated the description before checking the employee (422 instead of 404) | `/code-review`, then a failing test | Existence check first |
-| Employee row subscription without `takeUntilDestroyed` | `/code-review`, then a failing test | `takeUntilDestroyed(this.destroyRef)` |
-| UTC conversion outside `time.ts`, stale list handling | `/code-review` | `toUtcIso` in `time.ts`, reload after add, latest-wins load |
-| Running entries were listed for future periods (next week showed 2 rows with 0 s, not the empty state) | manual clean-clone check | A running entry ends at now for the overlap test |
-| Seed script numbered weekdays before `LIMIT`, so one entry was never inserted | manual check | Number the days in an outer query |
-| Wrong step 2 spec/tooling assumptions (KeyPerFile package, `global.json`) | build and test failures | Spec corrected |
-| Dev container created `frontend/` and `node_modules` root-owned | `npm install` failure | `chown` in `postCreateCommand` |
-| Swagger UI returned 404 in the dev container (no Development environment) | clean-clone check | `ASPNETCORE_ENVIRONMENT` in `containerEnv` |
-| `Location` headers pointed to paths without a GET | external code review | `GET /api/employees/{id}` and `GET /api/employees/{id}/timer` |
-| Two concurrent stops both succeeded; the second overwrote the stop time | external code review | Conditional `UPDATE … WHERE stopped_at IS NULL`, 409 for the loser |
-| Report period unbounded, rows sorted in memory | external code review | 366-day limit (422), `ORDER BY` in SQL |
-| Report page could show an older response over a newer one | external code review | Latest-wins request in `ReportPage.show()` |
+Roles, the workflow, example prompts and the full table of bugs: [docs/ai-engineering.md](docs/ai-engineering.md).
 
-Full log: [docs/ai-log.md](docs/ai-log.md). Seed data: [seed/README.md](seed/README.md).
+## Documentation
 
-## Possible improvements
+| Document | What's in it |
+| --- | --- |
+| [PLAN.md](PLAN.md) | The design: stack, data model, API, report rules, configuration and secrets, Compose, Dev Container, tests |
+| [docs/specs/](docs/specs/) | One spec per implementation step, with acceptance criteria |
+| [CLAUDE.md](CLAUDE.md) | Project rules for Claude Code, and the [command reference](CLAUDE.md#commands) |
+| [docs/api.md](docs/api.md) | Endpoints, status codes, report rules, a `curl` example |
+| [docs/development.md](docs/development.md) | Dev Container, dev loop, tests, configuration and secrets |
+| [docs/ai-engineering.md](docs/ai-engineering.md) | Models and roles, workflow, example prompts, bug summary |
+| [docs/ai-log.md](docs/ai-log.md) | Every AI-generated bug found, how it was found and fixed |
+| [seed/README.md](seed/README.md) | Loading the fictional demo data |
+
+## Scope and limitations
+
+**Implemented:** employees (create, list), one running timer per employee (start, stop, restart),
+reports per employee and period with totals, persistence in PostgreSQL, the tests and CI
+described above.
+
+**Not implemented:** authentication (out of scope by design), editing or deleting entries or
+employees, CSV export, pagination, per-user time zone settings.
+
+### Possible improvements
 
 Editing and deleting entries, CSV export, authentication, pagination, per-user timezone settings,
 an external secret store, splitting the dev container per frontend/backend.

@@ -289,6 +289,10 @@ Recorded in `docs/ai-log.md` with: what the AI produced, how it was found
 
 ## 11. README outline
 
+The original outline for step 9, below. Step 12 reorganized the README for portfolio
+presentation and moved details into `docs/`; the current structure is in
+[docs/specs/12-readme-portfolio.md](docs/specs/12-readme-portfolio.md).
+
 1. Overview and screenshot
 2. How to run: `cp .env.example .env`, `docker compose up --build`; Dev Container path
    (`.devcontainer/.env`); running tests
