@@ -336,5 +336,6 @@ presentation and moved details into `docs/`; the current structure is in
 10. Fixes from the review after step 9: resolvable `Location` headers, stop race, report period limit, latest-wins report page
 11. CI on GitHub Actions: backend tests on PostgreSQL, frontend tests and build, Docker images
 12. README reorganized for portfolio presentation, details moved to `docs/`
+13. README screenshots retaken at 1600×1200 with a sans-serif font
 
-Steps 10–12 were added after the plan; their specs are in [docs/specs/](docs/specs/).
+Steps 10–13 were added after the plan; their specs are in [docs/specs/](docs/specs/).

@@ -128,3 +128,11 @@ Bugs and wrong output produced by AI tools, how they were found, and how they we
   column to its minimum; two-word names like "Alice Example" wrapped onto two lines.
 - **How it was found:** manual check while taking the README screenshot against the seeded compose stack.
 - **Fix:** `white-space: nowrap` on the name cell.
+
+### README screenshots used a monospace fallback font
+- **Step / commit:** steps 10–12 (`3c6ad0f`, `c34cece`), fixed in step 13
+- **Tool / model:** Claude Code (Opus 5.5)
+- **What the AI produced:** both screenshots were taken in a browser with no sans-serif font installed, so
+  `system-ui, …, sans-serif` fell back to Liberation Mono and the app looked unlike it does on a normal desktop.
+- **How it was found:** manual check of the README images by the author.
+- **Fix:** Inter installed for the capture and checked by comparing text widths, `Step 13: Retake the screenshots`.

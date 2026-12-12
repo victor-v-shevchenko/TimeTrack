@@ -10,3 +10,4 @@ dist/
 .angular/
 coverage/
 .playwright-mcp/
+.portfolio/
