@@ -196,7 +196,7 @@ directly ([example prompts](docs/ai-engineering.md#example-prompts)).
   literally, browser checks of the seeded app, and CI.
 - **Regression tests and a log:** bugs in code that tests can reach got a failing test before
   the fix; every bug, including seed, tooling and layout ones, got an entry in the
-  [AI log](docs/ai-log.md): 13 so far.
+  [AI log](docs/ai-log.md): 15 so far.
 
 Three examples:
 
