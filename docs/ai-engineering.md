@@ -58,7 +58,7 @@ is not in the saved history, so it is not included.
 
 ## Bugs found and fixed
 
-13 entries in `ai-log.md`: 4 found by `/code-review`, 3 by the separate review (Opus 5.5), 4 by manual and
+15 entries in `ai-log.md`: 4 found by `/code-review`, 3 by the separate review (Opus 5.5), 6 by manual and
 clean-clone checks of the running app, 2 by build or tool failures. Some rows group several related
 findings, one row per log entry.
 
@@ -73,10 +73,12 @@ findings, one row per log entry.
 | Wrong step 2 spec/tooling assumptions (KeyPerFile package, `global.json`) | build and test failures | Spec corrected |
 | Dev container created `frontend/` and `node_modules` root-owned | `npm install` failure | `chown` in `postCreateCommand` |
 | Swagger UI returned 404 in the dev container (no Development environment) | clean-clone check | `ASPNETCORE_ENVIRONMENT` in `containerEnv` |
+| One failed step left the dev container half set up | manual check after a rebuild | `post-create.sh` with retries and independent steps |
 | `Location` headers pointed to paths without a GET | separate review (Opus 5.5) | `GET /api/employees/{id}` and `GET /api/employees/{id}/timer` |
 | Two concurrent stops both succeeded; the second overwrote the stop time | separate review (Opus 5.5) | Conditional `UPDATE … WHERE stopped_at IS NULL`, 409 for the loser |
 | Report period unbounded, rows sorted in memory; report page could show an older response over a newer one | separate review (Opus 5.5) | 366-day limit (422), `ORDER BY` in SQL, latest-wins request in `ReportPage.show()` |
 | Employee names wrapped after widening the task input | manual check while taking the screenshot | `white-space: nowrap` on the name cell |
+| README screenshots used a monospace fallback font | manual check of the images | Inter installed for the capture (step 13) |
 
 ## What the log shows
 
