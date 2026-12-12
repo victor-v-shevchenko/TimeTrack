@@ -5,13 +5,19 @@
   "workspaceFolder": "/workspace",
   "features": {
     "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
-    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
   },
-  "containerEnv": { "ASPNETCORE_ENVIRONMENT": "Development" },
+  "containerEnv": {
+    "ASPNETCORE_ENVIRONMENT": "Development",
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+  },
   "forwardPorts": [4200, 5000, 5432],
-  "postCreateCommand": "sudo chown vscode:vscode frontend frontend/node_modules && dotnet restore backend && dotnet tool install -g dotnet-ef && npx -y playwright install chrome && npx -y @playwright/mcp@latest install-browser chrome-for-testing && cd frontend && npm ci",
+  "onCreateCommand": "sudo chown vscode:vscode /home/vscode/.claude",
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
   "customizations": { "vscode": { "extensions": [
     "ms-dotnettools.csdevkit", "angular.ng-template",
-    "dbaeumer.vscode-eslint", "ckolkman.vscode-postgres"
+    "dbaeumer.vscode-eslint", "ckolkman.vscode-postgres",
+    "anthropic.claude-code"
   ]}}
 }

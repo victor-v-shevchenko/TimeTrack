@@ -10,7 +10,9 @@ Prerequisites: Docker and VS Code with the Dev Containers extension.
 
 1. Copy `.devcontainer/.env.example` to `.devcontainer/.env` and edit `POSTGRES_PASSWORD`.
 2. "Dev Containers: Reopen in Container". The first start restores packages and installs browsers
-   for the Playwright MCP server, so it takes a few minutes.
+   for the Playwright MCP server (several hundred MB), so it can take a while on a slow network.
+   If a step fails, the others still run; see `/tmp/post-create.log` and re-run
+   `bash .devcontainer/post-create.sh`.
 3. Dev loop, inside the container (`/workspace`):
 
        dotnet watch --project backend/TimeTrack.Api     # API on :5000, Swagger UI at http://localhost:5000/swagger
@@ -23,6 +25,10 @@ Prerequisites: Docker and VS Code with the Dev Containers extension.
 
 The dev database (`pgdata-dev`) is separate from the Compose stack (`pgdata`). Swagger UI is only
 enabled in Development, so it is not available at :8080.
+
+Claude Code sessions, memory, settings and login are kept in the `claude-state` volume and survive
+container rebuilds. The volume holds login credentials, so do not share or export it. Deleting it
+(for example with `docker compose down -v` on the dev container project) deletes all of them.
 
 More commands (migrations, browser checks with Playwright MCP) are in
 [CLAUDE.md](../CLAUDE.md#commands).

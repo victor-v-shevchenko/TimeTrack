@@ -28,6 +28,7 @@ Scope, paraphrased from the take-home exercise it started from:
       .devcontainer/
         devcontainer.json
         docker-compose.devcontainer.yml
+        post-create.sh
         .env.example                  # dev credentials template (copied to .env, gitignored)
       backend/
         TimeTrack.Api/
@@ -194,6 +195,7 @@ which Compose picks up because it sits next to the dev container compose file.
         volumes:
           - ..:/workspace:cached
           - node_modules:/workspace/frontend/node_modules
+          - claude-state:/home/vscode/.claude
         command: sleep infinity
         environment:
           ASPNETCORE_URLS: http://0.0.0.0:5000
@@ -212,7 +214,7 @@ which Compose picks up because it sits next to the dev container compose file.
     secrets:
       db_password:   { environment: POSTGRES_PASSWORD }
       db_connection: { environment: DB_CONNECTION_STRING }
-    volumes: { pgdata-dev: {}, node_modules: {} }
+    volumes: { pgdata-dev: {}, node_modules: {}, claude-state: {} }
 
 `.devcontainer/devcontainer.json`:
 
@@ -223,13 +225,20 @@ which Compose picks up because it sits next to the dev container compose file.
       "workspaceFolder": "/workspace",
       "features": {
         "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
-        "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+        "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
+        "ghcr.io/devcontainers/features/github-cli:1": {}
       },
       "forwardPorts": [4200, 5000, 5432],
-      "postCreateCommand": "dotnet restore backend && dotnet tool install -g dotnet-ef && cd frontend && npm ci",
+      "containerEnv": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+      },
+      "onCreateCommand": "sudo chown vscode:vscode /home/vscode/.claude",
+      "postCreateCommand": "bash .devcontainer/post-create.sh",
       "customizations": { "vscode": { "extensions": [
         "ms-dotnettools.csdevkit", "angular.ng-template",
-        "dbaeumer.vscode-eslint", "ckolkman.vscode-postgres"
+        "dbaeumer.vscode-eslint", "ckolkman.vscode-postgres",
+        "anthropic.claude-code"
       ]}}
     }
 
@@ -238,6 +247,11 @@ which Compose picks up because it sits next to the dev container compose file.
 - `node_modules` lives in a named volume, which avoids slow Windows bind mounts and
   platform-mismatched native binaries.
 - Dev data (`pgdata-dev`) is separate from the compose stack (`pgdata`).
+- Claude Code state (sessions, memory, settings, login) lives in the `claude-state` volume, so it
+  survives rebuilds. `CLAUDE_CONFIG_DIR` also moves `.claude.json` into it. The volume is created
+  root-owned; `onCreateCommand` fixes that before VS Code starts the extension.
+- `post-create.sh` retries each step and runs the rest if one fails, build tools before browsers.
+  It reports failed steps at the end and logs to `/tmp/post-create.log`.
 
 **Dev loop** (after `cp .devcontainer/.env.example .devcontainer/.env` and "Reopen in Container"):
 1. `dotnet watch --project backend/TimeTrack.Api`

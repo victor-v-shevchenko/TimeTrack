@@ -86,6 +86,14 @@ Bugs and wrong output produced by AI tools, how they were found, and how they we
 - **How it was found:** clean-clone check in a fresh Dev Container.
 - **Fix:** `containerEnv` `ASPNETCORE_ENVIRONMENT=Development` in `devcontainer.json`.
 
+### Minor: one failed step left the dev container half set up
+- **Step / commit:** step 1 (dev container), extended in step 5 and `3bdff45`
+- **Tool / model:** Claude Code, Sonnet 5.5
+- **What the AI produced:** a `postCreateCommand` with every step joined by `&&` and the large browser downloads
+  before `npm ci`. When it stopped early, `dotnet-ef`, the browsers and the npm packages were all missing.
+- **How it was found:** manual check after a rebuild. The original error was not captured and did not reproduce.
+- **Fix:** `.devcontainer/post-create.sh` with retries, independent steps, build tools first, a log and a summary.
+
 ### `Location` headers pointed to paths without a GET
 - **Step / commit:** step 4 (endpoints), fixed in step 10
 - **Tool / model:** Claude Code (writing model not recorded)
