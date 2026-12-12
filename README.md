@@ -155,10 +155,10 @@ over HTTP.
   the backend tests run against a PostgreSQL 17 service container, the frontend tests and
   production build run, and both Docker images are built.
 
-The CI run on `master` on 2026-11-17 (`3c6ad0f`, the most recent one when this was written)
-passed 67 backend and 34 frontend tests. Both projects build with nullable reference types and
-warnings as errors. Coverage is not measured and there is no linter or static-analysis gate
-beyond the compiler; the scope was kept small.
+The CI run on `master` on 2026-11-17 (`3c6ad0f`) passed 67 backend and 34 frontend tests; no test
+has changed since. The API and test projects build with nullable reference types and warnings as
+errors. Coverage is not measured and there is no linter or static-analysis gate beyond the
+compiler; the scope was kept small.
 
 Some regression tests for bugs that were found and fixed:
 
